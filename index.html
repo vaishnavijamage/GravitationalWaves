@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gravitational Wave Simulator</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #050505; font-family: 'Segoe UI', sans-serif; color: white; }
+        canvas { display: block; }
+        
+        #ui {
+            position: absolute; top: 20px; left: 20px; z-index: 10;
+            max-width: 300px; pointer-events: none;
+        }
+        
+        h1 { font-size: 1.5rem; margin-bottom: 5px; color: #4af2ff; text-transform: uppercase; letter-spacing: 2px; }
+        p { font-size: 0.9rem; line-height: 1.4; opacity: 0.8; }
+        
+        .controls {
+            position: absolute; bottom: 30px; width: 100%; text-align: center; z-index: 10;
+        }
+        
+        button {
+            padding: 12px 30px; font-size: 1rem; cursor: pointer;
+            background: rgba(74, 242, 255, 0.2); border: 1px solid #4af2ff;
+            color: #4af2ff; border-radius: 50px; transition: 0.3s;
+            backdrop-filter: blur(5px); pointer-events: auto;
+        }
+        
+        button:hover { background: #4af2ff; color: black; box-shadow: 0 0 20px #4af2ff; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <h1>Gravitational Waves</h1>
+        <p><strong>The Ripples:</strong> Distortions in spacetime caused by massive cosmic collisions.</p>
+        <p><strong>Discovery: </strong>The first direct detection of gravitational waves was made on September 14, 2015, by the(LIGO).</p>
+    </div>
+
+    <div class="controls">
+        <button id="playBtn">OBSERVE MERGER (AUDIO)</button>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const btn = document.getElementById('playBtn');
+
+        let width, height, animationId;
+        let time = 0;
+        let audioCtx = null;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Audio Logic: Simulating the Chirp
+        function playChirp() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            // Frequency rises rapidly like a real merger
+            osc.frequency.setValueAtTime(40, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 2);
+
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 2);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 2);
+        }
+
+        function drawGrid() {
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, width, height);
+
+            const spacing = 40;
+            const rows = height / spacing;
+            const cols = width / spacing;
+
+            ctx.strokeStyle = '#1a3a4a';
+            ctx.lineWidth = 1;
+
+            // Spiraling binary centers
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const orbitRadius = 50 + Math.sin(time * 0.5) * 20;
+            const obj1X = centerX + Math.cos(time) * orbitRadius;
+            const obj1Y = centerY + Math.sin(time) * orbitRadius;
+            const obj2X = centerX - Math.cos(time) * orbitRadius;
+            const obj2Y = centerY - Math.sin(time) * orbitRadius;
+
+            // Draw Spacetime Grid
+            for (let i = 0; i < cols; i++) {
+                ctx.beginPath();
+                for (let j = 0; j < rows; j++) {
+                    let x = i * spacing;
+                    let y = j * spacing;
+
+                    // Distort grid based on distance from the two "masses"
+                    const d1 = Math.sqrt((x - obj1X)**2 + (y - obj1Y)**2);
+                    const d2 = Math.sqrt((x - obj2X)**2 + (y - obj2Y)**2);
+                    
+                    // Wave propagation effect
+                    const wave1 = Math.sin(d1 * 0.05 - time * 2) * (2000 / (d1 + 100));
+                    const wave2 = Math.sin(d2 * 0.05 - time * 2) * (2000 / (d2 + 100));
+                    
+                    const offsetX = (wave1 * (x - obj1X) / d1) + (wave2 * (x - obj2X) / d2);
+                    const offsetY = (wave1 * (y - obj1Y) / d1) + (wave2 * (y - obj2Y) / d2);
+
+                    if (j === 0) ctx.moveTo(x + offsetX, y + offsetY);
+                    else ctx.lineTo(x + offsetX, y + offsetY);
+                }
+                ctx.stroke();
+            }
+
+            // Glowing masses
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#4af2ff';
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(obj1X, obj1Y, 4, 0, Math.PI * 2);
+            ctx.arc(obj2X, obj2Y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            time += 0.05;
+            animationId = requestAnimationFrame(drawGrid);
+        }
+
+        btn.addEventListener('click', () => {
+            playChirp();
+            // Speed up the visual briefly for the merger
+            time += 0.2; 
+        });
+
+        drawGrid();
+    </script>
+</body>
+</html>
